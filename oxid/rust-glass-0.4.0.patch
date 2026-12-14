@@ -1,0 +1,47 @@
+--- a/src/headless.rs	2026-11-28 14:14:28.000000000 +0200
++++ b/src/headless.rs	2026-12-14 04:59:42.884310700 +0200
+@@ -63,6 +63,28 @@
+         })
+     }
+ 
++    /// Changes the size of the frame and the pixels per point. Added for WinRust, which renders one
++    /// glass surface after another, each at its own size, with one GPU device.
++    pub fn resize(&mut self, width: u32, height: u32, pixels_per_point: f32) {
++        self.ppp = pixels_per_point;
++        if (width, height) == self.size {
++            return;
++        }
++        self.target = self.gpu.device.create_texture(&wgpu::TextureDescriptor {
++            label: Some("headless"),
++            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
++            mip_level_count: 1,
++            sample_count: 1,
++            dimension: wgpu::TextureDimension::D2,
++            format: wgpu::TextureFormat::Rgba8Unorm,
++            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
++            view_formats: &[],
++        });
++        self.view = self.target.create_view(&Default::default());
++        self.size = (width, height);
++        self.renderer.set_full_redraw(true);
++    }
++
+     /// Returns the name and backend of the GPU in use.
+     pub fn describe(&self) -> String {
+         self.gpu.describe()
+--- a/src/widgets/segmented.rs	2026-11-28 14:14:28.000000000 +0200
++++ b/src/widgets/segmented.rs	2026-12-14 06:58:21.310985200 +0200
+@@ -72,7 +72,12 @@
+         } else {
+             natural.iter().cloned().fold(0.0, f32::max) * n as f32
+         };
+-        let w = self.width.unwrap_or(total).min(ui.available_width().max(60.0));
++        // A width that was asked for is kept: at the end of a SettingsRow the room is last frame's own width,
++        // which starts at nothing, so clamping to it left the control 60 px wide for good.
++        let w = match self.width {
++            Some(w) => w,
++            None => total.min(ui.available_width().max(60.0)),
++        };
+         let mut widths: Vec<f32> =
+             if self.fit { natural.iter().map(|x| x * w / total).collect() } else { vec![w / n as f32; n] };
+         if widths.is_empty() {

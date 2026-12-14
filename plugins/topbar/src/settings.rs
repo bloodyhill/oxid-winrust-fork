@@ -114,6 +114,7 @@ pub(crate) fn style_name(s: i18n::style::Style) -> &'static str {
         Ruby => t!("Рубин", "Ruby", ja: "ルビー", pt: "Rubi", zh: "红宝石"),
         Win98 => "Windows 98",
         Win7 => "Windows 7",
+        Mac => "macOS",
     }
 }
 
@@ -151,6 +152,10 @@ pub(crate) unsafe fn relook(moved: bool) {
 
 /// Bar transparency (the window is layered; 100 % = opaque).
 pub(crate) unsafe fn apply_opacity(hwnd: HWND) {
+    // a window of Liquid Glass shows its frames with UpdateLayeredWindow, which this call would switch off
+    if !GetPropW(hwnd, crate::wide("liquid").as_ptr()).is_null() {
+        return;
+    }
     SetLayeredWindowAttributes(hwnd, 0, (255 * i18n::style::bar_opacity() as u32 / 100) as u8, LWA_ALPHA);
 }
 

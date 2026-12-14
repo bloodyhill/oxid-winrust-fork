@@ -48,11 +48,12 @@ members = [
     "plugins/debloat",
     "plugins/purge",
     "plugins/rust-settings",
+    "plugins/oxid-settings",
     "tools/winrust-sign",
 ]
 # Stay separate projects with their own target\ and Cargo.lock, because they need panic = "unwind" (the profile below is
 # shared by every member): rust-search's service threads must not take the process down, chrome-rs catches panics per page.
-exclude = ["plugins/rust-search", "plugins/chrome-rs"]
+exclude = ["plugins/rust-search", "plugins/chrome-rs", "vendor/rust-glass"]
 
 [profile.release]
 opt-level = "s"
@@ -71,3 +72,9 @@ path = "src/install/explorer/dword_snapshot.rs"
 [[test]]
 name = "explorer-service-state"
 path = "src/install/explorer/service_state.rs"
+
+[profile.release.package.topbar]
+opt-level = 3 # the macOS style writes its glass and its fills into pixels itself: speed over size
+
+[profile.release.package.rust-glass]
+opt-level = 3 # Liquid Glass: per-frame work for the macOS style

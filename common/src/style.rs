@@ -16,9 +16,10 @@ pub enum Style {
     Ruby,     // deep ruby, a smooth glossy gradient
     Win98,    // BETA: classic grey, navy accent, square corners, Tahoma
     Win7,     // BETA: Aero-like glass blue
+    Mac,      // Oxid: a Liquid Glass dock hugging its icons, glass menus, Inter type
 }
 
-pub const ALL: [Style; 8] = [Style::Normal, Style::Terminal, Style::Dock, Style::Tiling, Style::Road, Style::Ruby, Style::Win98, Style::Win7];
+pub const ALL: [Style; 9] = [Style::Normal, Style::Terminal, Style::Dock, Style::Tiling, Style::Road, Style::Ruby, Style::Win98, Style::Win7, Style::Mac];
 
 impl Style {
     pub fn name(self) -> &'static str {
@@ -31,10 +32,14 @@ impl Style {
             Style::Ruby => "ruby",
             Style::Win98 => "win98",
             Style::Win7 => "win7",
+            Style::Mac => "oxid",
         }
     }
     /// Unknown or empty text (no file yet, a hand edit) is the normal style.
     pub fn parse(s: &str) -> Style {
+        if s.trim().eq_ignore_ascii_case("macos") {
+            return Style::Mac; // what Oxid was called before it had a name
+        }
         ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Style::Normal)
     }
     /// Square corners everywhere.
@@ -46,12 +51,16 @@ impl Style {
     pub fn beta(self) -> bool {
         matches!(self, Style::Win98 | Style::Win7)
     }
+    /// Frosted glass: the bar and its panels blur what is behind them (DWM acrylic), drawn on black that DWM keys out.
+    pub fn glass(self) -> bool {
+        self == Style::Mac
+    }
     pub fn mono(self) -> bool {
         self == Style::Terminal
     }
     /// Dark text on a light background.
     pub fn light(self) -> bool {
-        matches!(self, Style::Road | Style::Win98)
+        matches!(self, Style::Road | Style::Win98) || (self == Style::Mac && mac_light())
     }
 }
 
@@ -271,7 +280,7 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> u32 {
 }
 
 /// In the order of `ALL`. Neutral, low-contrast surfaces and one restrained accent (the look of macOS / modern fintech apps).
-pub const PALS: [Pal; 8] = [
+pub const PALS: [Pal; 9] = [
     // normal: graphite with the Apple system blue
     Pal { bg: rgb(22, 22, 24), line: rgb(46, 46, 50), hover: rgb(36, 36, 40), active: rgb(44, 44, 49), accent: rgb(10, 132, 255), text: rgb(245, 245, 247), dim: rgb(142, 142, 147) },
     // terminal: green on black
@@ -288,6 +297,8 @@ pub const PALS: [Pal; 8] = [
     Pal { bg: rgb(192, 192, 192), line: rgb(128, 128, 128), hover: rgb(212, 208, 200), active: rgb(160, 160, 160), accent: rgb(0, 0, 128), text: rgb(0, 0, 0), dim: rgb(64, 64, 64) },
     // win7: Aero glass blue
     Pal { bg: rgb(31, 58, 96), line: rgb(72, 108, 154), hover: rgb(58, 92, 138), active: rgb(74, 112, 160), accent: rgb(120, 190, 255), text: rgb(255, 255, 255), dim: rgb(176, 198, 226) },
+    // macos: dark vibrancy. Window graphite, separator grey, the system blue, label white and secondary label grey
+    Pal { bg: rgb(30, 30, 32), line: rgb(62, 62, 66), hover: rgb(50, 50, 54), active: rgb(64, 64, 68), accent: rgb(10, 132, 255), text: rgb(242, 242, 247), dim: rgb(152, 152, 158) },
 ];
 
 /// Status colours shared by every style (Apple's dark-mode system green, yellow, red).
@@ -296,7 +307,7 @@ pub const WARN: u32 = rgb(255, 214, 10);
 pub const BAD: u32 = rgb(255, 69, 58);
 
 pub fn pal() -> &'static Pal {
-    let base = &PALS[ALL.iter().position(|&s| s == style()).unwrap_or(0)];
+    let base = if style() == Style::Mac && mac_light() { &MAC_LIGHT } else { &PALS[ALL.iter().position(|&s| s == style()).unwrap_or(0)] };
     let Some(o) = custom_colors() else { return base };
     // one leaked copy per (style, overrides): a handful at most, and pal() has to hand out a reference
     static CACHE: std::sync::Mutex<Vec<(usize, [u32; 7], &'static Pal)>> = std::sync::Mutex::new(Vec::new());
@@ -329,6 +340,156 @@ fn custom_pal(base: &Pal, o: [u32; 7]) -> Pal {
 }
 
 /// Names of the colours the user can set, in the order of `Pal`'s fields (bg, line, hover, active, accent, text, dim).
+/// The macOS style's own settings, from %ProgramData%\WinRust\glass.txt (`name=value` lines, written by the Glass
+/// settings app). Re-read once a second, like colors.txt.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct GlassCfg {
+    /// Liquid Glass drawn by rust-glass (off: a plain dark surface).
+    pub liquid: bool,
+    /// 0 = clear glass .. 100 = fully tinted.
+    pub tint: u8,
+    /// 0 = frosted .. 100 = clear (less blur, more bend).
+    pub clarity: u8,
+    /// 0 = light glass with dark text, 1 = dark glass with light text, 2 = as Windows' app theme.
+    pub appearance: u8,
+    /// Search on the dock: 0 = none, 1 = a pill, 2 = just an icon.
+    pub search: u8,
+    /// A button for the window switcher and the virtual desktops (Task View).
+    pub taskview: bool,
+    /// A bell with the number of notifications that wait; it opens them.
+    pub bell: bool,
+    /// Maximized apps fill the whole screen and the dock floats over them (off: they stop above the dock). The apps
+    /// in dock-apps.txt do the opposite.
+    pub fill: bool,
+    /// The dock stays on top of an app that fills the screen (off: it slides away there and comes back when the
+    /// pointer reaches the bottom edge).
+    pub float: bool,
+    /// Start shows the pinned apps as a grid of favourites over the list.
+    pub favorites: bool,
+    /// Dots under running apps.
+    pub dots: bool,
+    /// The clock shows seconds.
+    pub seconds: bool,
+    /// 0 = Inter, 1 = Segoe UI Variable, 2 = the system's.
+    pub font: u8,
+    /// Dock corner roundness, 0 = square .. 100 = capsule.
+    pub round: u8,
+}
+
+pub const GLASS_DEFAULT: GlassCfg = GlassCfg { liquid: true, tint: 35, clarity: 35, appearance: 1, search: 1, taskview: true, bell: true, fill: false, float: false, favorites: true, dots: true, seconds: false, font: 0, round: 60 };
+
+pub fn glass_file() -> Option<PathBuf> {
+    std::env::var_os("ProgramData").map(|p| PathBuf::from(p).join("WinRust").join("glass.txt"))
+}
+
+pub fn parse_glass(text: &str) -> GlassCfg {
+    let mut c = GLASS_DEFAULT;
+    for l in text.lines() {
+        let Some((k, v)) = l.split_once('=') else { continue };
+        let Ok(n) = v.trim().parse::<u32>() else { continue };
+        let pct = n.min(100) as u8;
+        match k.trim() {
+            "liquid" => c.liquid = n != 0,
+            "tint" => c.tint = pct,
+            "clarity" => c.clarity = pct,
+            "appearance" => c.appearance = n.min(2) as u8,
+            "search" => c.search = n.min(2) as u8,
+            "taskview" => c.taskview = n != 0,
+            "bell" => c.bell = n != 0,
+            "fill" => c.fill = n != 0,
+            "float" => c.float = n != 0,
+            "favorites" => c.favorites = n != 0,
+            "dots" => c.dots = n != 0,
+            "seconds" => c.seconds = n != 0,
+            "font" => c.font = n.min(2) as u8,
+            "round" => c.round = pct,
+            _ => {}
+        }
+    }
+    c
+}
+
+pub fn glass_text(c: &GlassCfg) -> String {
+    format!(
+        "liquid={}\ntint={}\nclarity={}\nappearance={}\nsearch={}\ntaskview={}\nbell={}\nfill={}\nfloat={}\nfavorites={}\ndots={}\nseconds={}\nfont={}\nround={}\n",
+        c.liquid as u8, c.tint, c.clarity, c.appearance, c.search, c.taskview as u8, c.bell as u8, c.fill as u8, c.float as u8, c.favorites as u8, c.dots as u8, c.seconds as u8, c.font, c.round
+    )
+}
+
+/// The apps (exe file names, lower case) that do the opposite of `GlassCfg::fill`: %ProgramData%\WinRust\dock-apps.txt,
+/// one a line. Re-read once a second.
+pub fn dock_apps() -> Vec<String> {
+    static LIST: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    static AT: AtomicU64 = AtomicU64::new(0);
+    let mut l = LIST.lock().unwrap();
+    if AT.load(Relaxed) == 0 || now_ms().saturating_sub(AT.load(Relaxed)) > 1000 {
+        *l = dock_file("dock-apps.txt").and_then(|f| std::fs::read_to_string(f).ok()).map(|t| t.lines().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
+        AT.store(now_ms().max(1), Relaxed);
+    }
+    l.clone()
+}
+
+pub fn set_dock_apps(apps: &[String]) {
+    if let Some(f) = dock_file("dock-apps.txt") {
+        let _ = std::fs::create_dir_all(f.parent().unwrap());
+        let _ = std::fs::write(f, apps.join("\n"));
+    }
+}
+
+/// The apps on the dock as the bar last saw them ("exe file name<TAB>name" lines, written by the bar for the Glass
+/// settings app, which offers them for `dock_apps`).
+pub fn dock_seen() -> Vec<(String, String)> {
+    dock_file("dock-seen.txt").and_then(|f| std::fs::read_to_string(f).ok()).map(|t| t.lines().filter_map(|l| l.split_once('\t')).map(|(e, n)| (e.to_string(), n.to_string())).collect()).unwrap_or_default()
+}
+
+pub fn set_dock_seen(apps: &[(String, String)]) {
+    if let Some(f) = dock_file("dock-seen.txt") {
+        let _ = std::fs::write(f, apps.iter().map(|(e, n)| format!("{e}\t{n}")).collect::<Vec<_>>().join("\n"));
+    }
+}
+
+fn dock_file(name: &str) -> Option<PathBuf> {
+    std::env::var_os("ProgramData").map(|p| PathBuf::from(p).join("WinRust").join(name))
+}
+
+static GLASS: std::sync::Mutex<GlassCfg> = std::sync::Mutex::new(GLASS_DEFAULT);
+static GLASS_AT: AtomicU64 = AtomicU64::new(0);
+
+/// The macOS style's glass is light (dark text on it): the appearance setting, or Windows' app theme when it follows it.
+pub fn mac_light() -> bool {
+    match glass_cfg().appearance {
+        0 => true,
+        1 => false,
+        _ => {
+            static V: AtomicU8 = AtomicU8::new(0);
+            static AT: AtomicU64 = AtomicU64::new(0);
+            if now_ms().saturating_sub(AT.load(Relaxed)) > 2000 {
+                use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+                let w = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
+                let (mut v, mut n) = (0u32, 4u32);
+                let ok = unsafe { RegGetValueW(HKEY_CURRENT_USER, w(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(), w("AppsUseLightTheme").as_ptr(), RRF_RT_REG_DWORD, std::ptr::null_mut(), &mut v as *mut u32 as _, &mut n) } == 0;
+                let light = ok && v != 0;
+                V.store(light as u8, Relaxed);
+                AT.store(now_ms(), Relaxed);
+            }
+            V.load(Relaxed) != 0
+        }
+    }
+}
+
+/// The macOS style's light colours (light glass, dark text).
+pub const MAC_LIGHT: Pal = Pal { bg: rgb(236, 238, 242), line: rgb(204, 206, 212), hover: rgb(224, 226, 231), active: rgb(212, 215, 221), accent: rgb(0, 122, 255), text: rgb(28, 28, 30), dim: rgb(98, 100, 108) };
+
+/// The macOS style's settings, re-read once a second.
+pub fn glass_cfg() -> GlassCfg {
+    let mut c = GLASS.lock().unwrap();
+    if now_ms().saturating_sub(GLASS_AT.load(Relaxed)) > 1000 {
+        *c = parse_glass(&glass_file().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default());
+        GLASS_AT.store(now_ms(), Relaxed);
+    }
+    *c
+}
+
 pub const COLOR_NAMES: [&str; 7] = ["bg", "line", "hover", "active", "accent", "text", "dim"];
 
 fn colors_file() -> Option<PathBuf> {
@@ -488,7 +649,7 @@ pub fn card() -> u32 {
 
 /// Text and glyphs drawn on an accent fill.
 pub fn on_accent() -> u32 {
-    if style().light() || style() == Style::Ruby { rgb(255, 255, 255) } else { pal().bg }
+    if style().light() || matches!(style(), Style::Ruby | Style::Mac) { rgb(255, 255, 255) } else { pal().bg }
 }
 
 /// `a` moved toward `b` by `t` (0..1), per channel.
@@ -505,7 +666,7 @@ pub fn mix(a: u32, b: u32, t: f32) -> u32 {
 pub unsafe fn backdrop(dc: windows_sys::Win32::Graphics::Gdi::HDC, r: windows_sys::Win32::Foundation::RECT, scale: f32) {
     use windows_sys::Win32::Graphics::GdiPlus::*;
     let ruby = style() == Style::Ruby;
-    if !style().light() && !ruby {
+    if (!style().light() && !ruby) || style().glass() {
         return;
     }
     let mut g: *mut GpGraphics = std::ptr::null_mut();
@@ -588,13 +749,69 @@ pub fn sans_face() -> &'static str {
     F.get_or_init(|| if font_file("SegUIVar.ttf") { "Segoe UI Variable Text" } else { "Segoe UI" })
 }
 
+/// The macOS style's font: Inter (the open-source face closest to Apple's San Francisco) when it is installed, either
+/// for every program (Windows\Fonts) or for this process only (`load_private_fonts`), else the Windows sans.
+pub fn mac_face() -> &'static str {
+    match glass_cfg().font {
+        1 if font_file("SegUIVar.ttf") => return "Segoe UI Variable Text",
+        1 => return sans_face(),
+        2 => return "Segoe UI",
+        _ => {}
+    }
+    static F: std::sync::OnceLock<&str> = std::sync::OnceLock::new();
+    F.get_or_init(|| {
+        let user = std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join(r"Microsoft\Windows\Fonts\InterVariable.ttf"));
+        if font_file("InterVariable.ttf") || PRIVATE_INTER.load(Relaxed) || user.is_some_and(|p| p.is_file()) { "Inter Variable Text" } else { sans_face() }
+    })
+}
+
+static PRIVATE_INTER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Loads the fonts that sit next to the program (InterVariable.ttf) for this process only; call before the first paint.
+pub fn load_private_fonts() {
+    use windows_sys::Win32::Graphics::Gdi::{AddFontResourceExW, FR_PRIVATE};
+    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) else { return };
+    let f = dir.join("InterVariable.ttf");
+    if f.is_file() {
+        let w: Vec<u16> = f.to_string_lossy().encode_utf16().chain([0]).collect();
+        if unsafe { AddFontResourceExW(w.as_ptr(), FR_PRIVATE, std::ptr::null()) } > 0 {
+            PRIVATE_INTER.store(true, Relaxed);
+        }
+    }
+}
+
 /// The UI font of the current style.
 pub fn ui_face() -> &'static str {
     match style() {
         s if s.mono() => "Consolas",
         Style::Win98 => "Tahoma",
+        Style::Mac => mac_face(),
         _ => sans_face(),
     }
+}
+
+/// Puts DWM's frosted glass behind `hwnd` (`tint` a COLORREF laid over the blur with `alpha` 0..255), or takes it off
+/// (`alpha` None). GDI paints alpha 0, so DWM adds the painted colours onto the blur: black stays clear glass, white
+/// text stays white. Undocumented (user32!SetWindowCompositionAttribute) but stable since Windows 10 1803; does nothing
+/// where it is missing.
+pub unsafe fn set_glass(hwnd: windows_sys::Win32::Foundation::HWND, tint: u32, alpha: Option<u8>) {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    #[repr(C)]
+    struct Accent { state: u32, flags: u32, color: u32, anim: u32 }
+    #[repr(C)]
+    struct Data { attr: u32, data: *mut Accent, size: usize }
+    type Swca = unsafe extern "system" fn(windows_sys::Win32::Foundation::HWND, *mut Data) -> i32;
+    let u: Vec<u16> = "user32.dll\0".encode_utf16().collect();
+    let Some(f) = (unsafe { GetProcAddress(GetModuleHandleW(u.as_ptr()), c"SetWindowCompositionAttribute".as_ptr() as *const u8) }) else { return };
+    let f: Swca = unsafe { std::mem::transmute(f) };
+    // ACCENT_ENABLE_ACRYLICBLURBEHIND (4) takes an ABGR tint; ACCENT_DISABLED (0) takes the glass away
+    let (r, g, b) = (tint & 255, (tint >> 8) & 255, (tint >> 16) & 255);
+    let mut a = match alpha {
+        Some(al) => Accent { state: 4, flags: 2, color: (al as u32) << 24 | b << 16 | g << 8 | r, anim: 0 },
+        None => Accent { state: 0, flags: 0, color: 0, anim: 0 },
+    };
+    let mut d = Data { attr: 19 /* WCA_ACCENT_POLICY */, data: &mut a, size: std::mem::size_of::<Accent>() };
+    unsafe { f(hwnd, &mut d) };
 }
 
 /// The icon font: Segoe Fluent Icons (Windows 11, same code points) or Segoe MDL2 Assets.
