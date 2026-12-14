@@ -5,8 +5,23 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$root\target" }
 if (-not $NoBuild) {
+    # Rust writes the full path of every source file into a program (for panic messages): the builder's home folder,
+    # and so their user name, would ship in the release. They are cut down to names that say nothing.
+    # (This variable replaces the flags of .cargo\config.toml, so the static C runtime is asked for again here.)
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+    $flags = @("-C", "target-feature=+crt-static",
+        "--remap-path-prefix=$env:USERPROFILE=~",
+        "--remap-path-prefix=$cargoHome=cargo",
+        "--remap-path-prefix=$root=oxid")
+    $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1f
     cargo build --release --manifest-path "$root\Cargo.toml" -p topbar -p oxid-settings
-    if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+    $built = $LASTEXITCODE
+    Remove-Item Env:\CARGO_ENCODED_RUSTFLAGS
+    if ($built -ne 0) { throw "the build failed" }
+    foreach ($exe in "topbar.exe", "oxid-settings.exe") {
+        $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$target\release\$exe"))
+        if ($text.IndexOf($env:USERPROFILE, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$exe still holds a path under $env:USERPROFILE" }
+    }
 }
 $name = "oxid-$Version-windows-x64"
 $out = "$root\dist\$name"

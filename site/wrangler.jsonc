@@ -1,5 +1,6 @@
-// oxid.mayounis.com: a static page, served by a Worker with no code of its own.
-// Deploy: npx wrangler deploy   (from this folder)
+// For serving the page at the root of a (sub)domain of its own, as a Worker with no code:
+// set the pattern below to that domain, then: npx wrangler deploy   (from this folder).
+// The page that is online, https://mayounis.com/oxid/, is a copy made by subpath.py instead.
 {
   "name": "oxid",
   "compatibility_date": "2026-01-01",
@@ -7,7 +8,7 @@
     "directory": "./public",
     "not_found_handling": "404-page"
   },
-  "routes": [{ "pattern": "oxid.mayounis.com", "custom_domain": true }],
+  "routes": [{ "pattern": "oxid.example.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false
 }

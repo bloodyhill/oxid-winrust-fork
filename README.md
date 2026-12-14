@@ -9,7 +9,7 @@
   <a href="#install">Install</a> ·
   <a href="#settings">Settings</a> ·
   <a href="#build-it-yourself">Build</a> ·
-  <a href="https://oxid.mayounis.com">Website</a>
+  <a href="https://mayounis.com/oxid/">Website</a>
 </p>
 
 <p align="center"><img src="oxid/screenshots/dock.png" alt="The Oxid dock: Start, search, Task View, apps, tray, notifications and the clock on one strip of glass"></p>
