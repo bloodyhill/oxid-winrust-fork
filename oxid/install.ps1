@@ -61,7 +61,8 @@ Set-Content "$data\side.txt" "bottom" -NoNewline -Encoding ascii
 $themes = "$data\themes.txt"
 $keep = @()
 if (Test-Path $themes) { $keep = @(Get-Content $themes -Encoding utf8 | Where-Object { $_ -and $_ -notlike "macOS`tmacos*" -and $_ -notlike "Oxid`toxid*" }) }
-Set-Content $themes ($keep + "Oxid`toxid`t100`t") -Encoding utf8
+# no byte order mark: the bar would take it for a part of the first theme's name
+[IO.File]::WriteAllLines($themes, [string[]]($keep + "Oxid`toxid`t100`t"), (New-Object Text.UTF8Encoding $false))
 
 New-Item -ItemType Directory -Force $ModsDir | Out-Null
 Copy-Item "$here\oxid.rhai" "$ModsDir\oxid.rhai" -Force

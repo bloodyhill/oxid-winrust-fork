@@ -1,0 +1,13 @@
+// oxid.mayounis.com: a static page, served by a Worker with no code of its own.
+// Deploy: npx wrangler deploy   (from this folder)
+{
+  "name": "oxid",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "oxid.mayounis.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

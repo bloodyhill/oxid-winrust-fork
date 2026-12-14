@@ -28,7 +28,7 @@ if ($colors) { Move-Item $colors "$data\colors.txt" -Force }
 $themes = "$data\themes.txt"
 if (Test-Path $themes) {
     $keep = @(Get-Content $themes -Encoding utf8 | Where-Object { $_ -and $_ -notlike "macOS`tmacos*" -and $_ -notlike "Oxid`toxid*" })
-    if ($keep.Count) { Set-Content $themes $keep -Encoding utf8 } else { Remove-Item $themes }
+    if ($keep.Count) { [IO.File]::WriteAllLines($themes, [string[]]$keep, (New-Object Text.UTF8Encoding $false)) } else { Remove-Item $themes }
 }
 schtasks /Run /TN topbar 2>$null | Out-Null
 Write-Host "The stock bar is back."

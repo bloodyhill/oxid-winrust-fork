@@ -620,7 +620,8 @@ fn themes_file() -> Option<PathBuf> {
 
 /// The saved templates, oldest first.
 pub fn themes() -> Vec<Theme> {
-    themes_file().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default().lines().filter_map(Theme::parse).collect()
+    // (a byte order mark, left by an editor or a script, is not a part of the first name)
+    themes_file().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default().trim_start_matches('\u{FEFF}').lines().filter_map(Theme::parse).collect()
 }
 
 pub fn save_themes(t: &[Theme]) {

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oxid: a Liquid Glass dock for Windows</title>
+<meta name="description" content="Oxid turns the WinRust bar into a slim dock made of real, refracting glass. Free and open source, for Windows 10 and 11.">
+<meta property="og:title" content="Oxid: a Liquid Glass dock for Windows">
+<meta property="og:description" content="A slim dock made of real, refracting glass. Free and open source.">
+<meta property="og:image" content="https://oxid.mayounis.com/assets/og.png">
+<meta property="og:url" content="https://oxid.mayounis.com/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d2b31">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/assets/icon-192.png">
+<link rel="preload" href="/assets/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face {
+  font-family: "Inter Oxid";
+  src: url("/assets/inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --petrol: #0d2b31;
+  --teal: #14454d;
+  --glass: #8fc6cc;
+  --amber: #e39a4c;
+  --rust: #8a4a1a;
+  --bone: #eef3f2;
+  --smoke: #b4c7c8;
+  --measure: 34rem;
+  --page: 70rem;
+  --gutter: clamp(1.25rem, 5vw, 3.5rem);
+  --dock-h: clamp(34px, 3.62vw, 44px);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; overflow-x: clip; }
+body {
+  margin: 0;
+  color: var(--bone);
+  background: var(--petrol);
+  font: 400 1.0625rem/1.55 "Inter Oxid", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+/* The page is a desktop: this is its wallpaper, and it does not scroll. */
+.wallpaper {
+  position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(60rem 40rem at 78% 18%, rgba(143, 198, 204, .20), transparent 62%),
+    radial-gradient(52rem 34rem at 12% 108%, rgba(227, 154, 76, .26), transparent 60%),
+    linear-gradient(128deg, var(--petrol) 0%, var(--teal) 40%, #4a3524 74%, var(--rust) 100%);
+}
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
+
+.wrap { width: min(100% - 2 * var(--gutter), var(--page)); margin-inline: auto; }
+
+/* ---- top line ---- */
+.top { display: flex; align-items: center; justify-content: space-between; padding-block: 1.4rem; }
+.brand { display: inline-flex; align-items: center; gap: .6rem; font-weight: 650; font-size: 1.15rem; letter-spacing: -.02em; text-decoration: none; }
+.brand img { width: 30px; height: 30px; }
+.top nav { display: flex; gap: 1.6rem; font-size: .95rem; }
+.top nav a { text-decoration: none; color: var(--smoke); }
+.top nav a:hover { color: var(--bone); }
+
+/* ---- the first screen ---- */
+.hero { position: relative; min-height: calc(100svh - 4.6rem); display: grid; align-content: center; padding-block: 2rem calc(var(--dock-h) + 5.5rem); }
+.hero h1 {
+  margin: 0;
+  max-width: 11ch;
+  font-size: clamp(2.9rem, 8.4vw, 6.75rem);
+  font-weight: 640;
+  line-height: .96;
+  letter-spacing: -.042em;
+  text-wrap: balance;
+}
+.hero .lede { max-width: 31rem; margin: 1.7rem 0 0; font-size: clamp(1.08rem, 1.5vw, 1.28rem); line-height: 1.45; color: #dbe7e7; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2.1rem; }
+.btn {
+  display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.45rem;
+  border-radius: 999px; font-weight: 600; font-size: 1rem; text-decoration: none; letter-spacing: -.005em;
+}
+.btn.primary { background: var(--bone); color: #0b262b; }
+.btn.primary:hover { background: #fff; }
+.btn.quiet { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.btn.quiet:hover { background: rgba(255, 255, 255, .14); }
+.fine { margin: 1.15rem 0 0; font-size: .9rem; color: var(--smoke); max-width: 30rem; }
+
+.ring {
+  position: absolute; z-index: -1; pointer-events: none;
+  right: max(-9rem, -12vw); top: 50%;
+  width: clamp(18rem, 46vw, 40rem); height: auto;
+  transform: translateY(-56%) rotate(-8deg);
+  filter: drop-shadow(0 2.5rem 3rem rgba(4, 18, 21, .35));
+}
+
+/* ---- the dock, where a dock is: at the bottom of the screen ---- */
+.dock {
+  position: fixed; z-index: 20; left: 50%; bottom: 10px;
+  width: min(100vw - 20px, calc(var(--dock-h) * 27.61));
+  height: var(--dock-h);
+  transform: translate(-50%, 0);
+  transition: transform .38s cubic-bezier(.2, .8, .2, 1);
+  filter: drop-shadow(0 .6rem 1.2rem rgba(3, 14, 16, .35));
+  overflow: hidden; border-radius: calc(var(--dock-h) * .32);
+}
+.dock img { display: block; height: 100%; width: auto; max-width: none; }
+.dock.away { transform: translate(-50%, calc(100% + 14px)); transition-duration: .24s; transition-timing-function: cubic-bezier(.5, 0, .9, .4); }
+.dock.rise { animation: rise .7s .25s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes rise { from { transform: translate(-50%, calc(100% + 14px)); } }
+
+/* ---- sections ---- */
+section { padding-block: clamp(4rem, 9vw, 7.5rem); }
+h2 { margin: 0; font-size: clamp(1.9rem, 4.2vw, 3.1rem); font-weight: 620; line-height: 1.04; letter-spacing: -.034em; max-width: 18ch; text-wrap: balance; }
+.intro { max-width: var(--measure); margin: 1.1rem 0 0; color: #d6e3e3; }
+
+/* the dock, taken apart */
+.anatomy { margin-top: clamp(4.5rem, 9vw, 7rem); position: relative; }
+.anatomy picture, .anatomy img { display: block; width: 100%; height: auto; }
+.anatomy ol { list-style: none; margin: 0; padding: 0; }
+.anatomy li { position: absolute; bottom: 100%; left: var(--x); transform: translateX(-50%); padding-bottom: 2.6rem; font-size: .92rem; font-weight: 560; white-space: nowrap; }
+.anatomy li::after { content: ""; position: absolute; left: 50%; bottom: .45rem; width: 1px; height: 1.75rem; background: linear-gradient(rgba(238, 243, 242, .75), rgba(238, 243, 242, .12)); }
+.anatomy li:nth-child(even) { padding-bottom: 4.4rem; }
+.anatomy li:nth-child(even)::after { height: 3.55rem; }
+
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 3.5rem; margin: clamp(2.5rem, 6vw, 4.5rem) 0 0; padding: 0; }
+.parts div { padding: 1.35rem 0 1.45rem; border-top: 1px solid rgba(238, 243, 242, .2); }
+.parts dt { font-weight: 620; font-size: 1.08rem; letter-spacing: -.012em; }
+.parts dd { margin: .35rem 0 0; color: #cfdddd; max-width: 30rem; }
+
+/* settings */
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
+.shot { margin: 0; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 2.2rem 4.5rem rgba(3, 14, 16, .45), 0 0 0 1px rgba(255, 255, 255, .12); }
+.sets { margin: 1.6rem 0 0; padding: 0; list-style: none; max-width: var(--measure); }
+.sets li { padding: .7rem 0; border-top: 1px solid rgba(238, 243, 242, .18); color: #d6e3e3; }
+.sets b { color: var(--bone); font-weight: 620; }
+.try { display: none; margin-top: 1.6rem; max-width: var(--measure); padding: 1rem 1.2rem; border-radius: 14px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); font-size: .97rem; }
+@media (hover: hover) and (pointer: fine) { .try { display: block; } }
+
+/* install: a pane of glass */
+.pane {
+  border-radius: 28px; padding: clamp(1.6rem, 4.5vw, 3.2rem);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .05));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .13), 0 2rem 4rem rgba(3, 14, 16, .3);
+  -webkit-backdrop-filter: blur(26px) saturate(1.35); backdrop-filter: blur(26px) saturate(1.35);
+}
+.steps { counter-reset: step; list-style: none; margin: 2.2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem 3rem; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step); display: block; font-size: 2.6rem; font-weight: 300; line-height: 1; letter-spacing: -.04em; color: var(--amber); margin-bottom: .7rem; }
+.steps h3 { margin: 0; font-size: 1.1rem; font-weight: 620; letter-spacing: -.012em; }
+.steps p { margin: .35rem 0 0; color: #d6e3e3; }
+.pane .actions { margin-top: 2.4rem; }
+.notes { margin: 2rem 0 0; padding: 0; list-style: none; font-size: .93rem; color: #cbdada; max-width: 44rem; }
+.notes li { margin-top: .55rem; }
+code { font-family: inherit; font-weight: 600; font-feature-settings: "ss01", "tnum"; }
+
+footer { padding-block: 3rem calc(var(--dock-h) + 4rem); font-size: .92rem; color: var(--smoke); }
+footer p { max-width: 46rem; margin: 0 0 .7rem; }
+
+@media (max-width: 54rem) {
+  .split { grid-template-columns: 1fr; }
+  .ring { opacity: .5; right: -7rem; top: 34%; }
+  .top nav a.opt { display: none; }
+}
+@media (max-width: 46rem) {
+  /* too small to point at the parts: the dock is shown at a readable size and scrolls sideways */
+  .anatomy { margin-top: 2.5rem; overflow-x: auto; border-radius: 16px; }
+  .anatomy img { width: auto; height: 44px; max-width: none; }
+  .anatomy ol { display: none; }
+  .dock { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .dock, .dock.away { transition: none; }
+  .dock.rise { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="wallpaper" aria-hidden="true"></div>
+
+<header class="wrap top">
+  <a class="brand" href="/"><img src="/assets/icon-64.png" alt="" width="30" height="30">Oxid</a>
+  <nav aria-label="Page">
+    <a class="opt" href="#dock">The dock</a>
+    <a class="opt" href="#settings">Settings</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/bloodyhill/oxid">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <img class="ring" src="/assets/ring.webp" alt="" width="880" height="880">
+    <h1>A dock made of glass, for Windows.</h1>
+    <p class="lede">Oxid turns the WinRust bar into a slim dock of real, refracting glass. It sits at the bottom of your screen, like the one at the bottom of this page.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/bloodyhill/oxid/releases/latest">Download for Windows</a>
+      <a class="btn quiet" href="https://github.com/bloodyhill/oxid">Read the source</a>
+    </div>
+    <p class="fine">Free and open source. Windows 10 and 11, 64-bit. Needs <a href="https://github.com/Lemxy/WinRust">WinRust</a> installed.</p>
+  </div>
+
+  <section id="dock">
+    <div class="wrap">
+      <h2>One strip, and everything is on it.</h2>
+      <p class="intro">This is a screenshot of the real thing, not a drawing. The glass bends and blurs whatever is behind it, and it is rendered on your graphics card, so it costs next to nothing while you work.</p>
+
+      <div class="anatomy">
+        <ol aria-label="Parts of the dock, left to right">
+          <li style="--x: 3.3%">Start</li>
+          <li style="--x: 14.5%">Search</li>
+          <li style="--x: 25.4%">Task View</li>
+          <li style="--x: 45.2%">Your apps</li>
+          <li style="--x: 72%">Tray and status</li>
+          <li style="--x: 85.8%">Notifications</li>
+          <li style="--x: 93.6%">Clock</li>
+        </ol>
+        <picture>
+          <source srcset="/assets/dock-1x.webp 1685w, /assets/dock.webp 3369w" sizes="(max-width: 46rem) 1215px, min(100vw - 2.5rem, 70rem)" type="image/webp">
+          <img src="/assets/dock.webp" alt="The Oxid dock: a Start button, a search field, Task View, six app icons, the tray, a notification bell and the clock on one dark glass capsule" width="3369" height="122" loading="lazy">
+        </picture>
+      </div>
+
+      <dl class="parts">
+        <div><dt>Real Liquid Glass</dt><dd>Refraction, blur and a rim of light on the dock, on Start, on the Control Center and on every menu. Light, dark, or following Windows.</dd></div>
+        <div><dt>Full screen, app by app</dt><dd>Maximized apps stop above the dock or take the whole screen. Choose one for everything, then the opposite for the apps that need it.</dd></div>
+        <div><dt>Out of the way when it should be</dt><dd>Over a full-screen app the dock slides away and comes back when your pointer reaches the bottom edge. Or it stays. Your call.</dd></div>
+        <div><dt>Start with quick access</dt><dd>Your pinned apps are tiles over the app list, in up to three rows. The apps you open most fill the last row.</dd></div>
+        <div><dt>The desktop in one click</dt><dd>Click the empty bottom right corner of the screen and every window steps aside. Click again and they are back where they were.</dd></div>
+        <div><dt>Names and icons as they should be</dt><dd>Store apps show their own logo and the name you know them by, not the name of a program file.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="settings">
+    <div class="wrap split">
+      <div>
+        <h2>Make it yours without opening a file.</h2>
+        <p class="intro">Right-click the dock and choose Oxid settings. Every change shows on the dock the moment you make it.</p>
+        <ul class="sets">
+          <li><b>Glass.</b> Tint, clarity, light or dark, your accent color.</li>
+          <li><b>Shape.</b> Icon size, and corners from square to capsule.</li>
+          <li><b>What is on it.</b> Search as a field, an icon or nothing. Task View. Notifications.</li>
+          <li><b>Type.</b> Inter, Segoe UI Variable or Segoe UI.</li>
+        </ul>
+        <p class="try" id="try">The dock on this page behaves like the real one. It slid away when you scrolled down here. Move your pointer to the bottom edge of the window and it comes back.</p>
+      </div>
+      <figure class="shot">
+        <img src="/assets/settings.webp" alt="Oxid's settings window: a switch for Liquid Glass, light, dark and auto appearance, sliders for tint and clarity, accent colors, fonts, and a live preview of the dock" width="1248" height="1012" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="pane">
+        <h2>Three steps, about a minute.</h2>
+        <ol class="steps">
+          <li><h3>Have WinRust</h3><p>Oxid is a new look for its bar. If you do not have it yet, <a href="https://github.com/Lemxy/WinRust">get WinRust</a> first.</p></li>
+          <li><h3>Download Oxid</h3><p>Get the zip from GitHub Releases and extract all of it to any folder.</p></li>
+          <li><h3>Run the installer</h3><p>Double-click <code>install.cmd</code> and approve the administrator prompt. The dock appears.</p></li>
+        </ol>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/bloodyhill/oxid/releases/latest">Download for Windows</a>
+          <a class="btn quiet" href="https://github.com/bloodyhill/oxid#install">Read the install notes</a>
+        </div>
+        <ul class="notes">
+          <li>Changed your mind? Double-click <code>uninstall.cmd</code>. The stock bar, your previous style and your colors come back.</li>
+          <li>The programs are not code-signed, so Windows SmartScreen may ask before running them.</li>
+          <li>A WinRust update puts its own bar back. Run <code>install.cmd</code> again after one.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Oxid is built on <a href="https://github.com/Lemxy/WinRust">WinRust</a> by Lemxy, drawn with <a href="https://github.com/MasterKPG/rust-glass">rust-glass</a> by MasterKPG, and set in <a href="https://rsms.me/inter/">Inter</a> by Rasmus Andersson.</p>
+  <p>It is an independent project, not part of WinRust. Free to use and to change under the MIT or the Apache 2.0 licence. <a href="https://github.com/bloodyhill/oxid">Source on GitHub</a>.</p>
+</footer>
+
+<div class="dock rise" id="pagedock" aria-hidden="true">
+  <img src="/assets/dock.webp" alt="" width="3369" height="122">
+</div>
+
+<script>
+// The dock on this page does what Oxid's does over a full-screen app: it slides away, and comes back when the pointer
+// reaches the bottom edge of the window.
+(function () {
+  var dock = document.getElementById('pagedock');
+  var hero = document.querySelector('.hero');
+  var past = false, called = false;
+  function set() { dock.classList.toggle('away', past && !called); }
+  dock.addEventListener('animationend', function () { dock.classList.remove('rise'); });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (e) { past = !e[0].isIntersecting; if (!past) called = false; set(); }, { threshold: 0.35 }).observe(hero);
+  }
+  window.addEventListener('mousemove', function (e) {
+    var h = window.innerHeight;
+    if (!past) return;
+    if (e.clientY >= h - 4) called = true;
+    else if (called && e.clientY < h - dock.offsetHeight - 48) called = false;
+    set();
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>
