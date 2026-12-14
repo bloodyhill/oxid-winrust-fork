@@ -107,7 +107,7 @@ a:hover { text-decoration-thickness: 2px; }
 /* ---- the dock, where a dock is: at the bottom of the screen ---- */
 .dock {
   position: fixed; z-index: 20; left: 50%; bottom: 10px;
-  width: min(100vw - 20px, calc(var(--dock-h) * 27.61));
+  width: min(100vw - 20px, calc(var(--dock-h) * 23.78));
   height: var(--dock-h);
   transform: translate(-50%, 0);
   transition: transform .38s cubic-bezier(.2, .8, .2, 1);
@@ -219,17 +219,17 @@ footer p { max-width: 46rem; margin: 0 0 .7rem; }
 
       <div class="anatomy">
         <ol aria-label="Parts of the dock, left to right">
-          <li style="--x: 3.3%">Start</li>
-          <li style="--x: 14.5%">Search</li>
-          <li style="--x: 25.4%">Task View</li>
-          <li style="--x: 45.2%">Your apps</li>
-          <li style="--x: 72%">Tray and status</li>
-          <li style="--x: 85.8%">Notifications</li>
-          <li style="--x: 93.6%">Clock</li>
+          <li style="--x: 3.8%">Start</li>
+          <li style="--x: 16.9%">Search</li>
+          <li style="--x: 29.4%">Task View</li>
+          <li style="--x: 44.8%">Your apps</li>
+          <li style="--x: 68.6%">Tray and status</li>
+          <li style="--x: 84.3%">Notifications</li>
+          <li style="--x: 93%">Clock</li>
         </ol>
         <picture>
-          <source srcset="/assets/dock-1x.webp 1685w, /assets/dock.webp 3369w" sizes="(max-width: 46rem) 1215px, min(100vw - 2.5rem, 70rem)" type="image/webp">
-          <img src="/assets/dock.webp" alt="The Oxid dock: a Start button, a search field, Task View, six app icons, the tray, a notification bell and the clock on one dark glass capsule" width="3369" height="122" loading="lazy">
+          <source srcset="/assets/dock-1x.webp 1450w, /assets/dock.webp 2901w" sizes="(max-width: 46rem) 1046px, min(100vw - 2.5rem, 70rem)" type="image/webp">
+          <img src="/assets/dock.webp" alt="The Oxid dock: a Start button, a search field, Task View, four app icons, the tray, a notification bell and the clock on one dark glass capsule" width="2901" height="122" loading="lazy">
         </picture>
       </div>
 
@@ -292,7 +292,7 @@ footer p { max-width: 46rem; margin: 0 0 .7rem; }
 </footer>
 
 <div class="dock rise" id="pagedock" aria-hidden="true">
-  <img src="/assets/dock.webp" alt="" width="3369" height="122">
+  <img src="/assets/dock.webp" alt="" width="2901" height="122">
 </div>
 
 <script>
